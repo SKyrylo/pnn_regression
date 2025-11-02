@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 
 
-class PNN:
+class GRNN:
     def __init__(self, df: pd.DataFrame, sigma: float=0.5):
         """
         DataFrame info:
@@ -13,7 +13,7 @@ class PNN:
         assert len(df.columns) > 1, "Not enough feature columns in dataframe!"
 
         df = df.copy()
-        self.target = df.pop("target")
+        self.target = df.pop("target").values
         self.features = df
 
         check = [df[f'{col}'].dtype in ("float64", "int64") for col in df.columns]
@@ -23,15 +23,17 @@ class PNN:
 
         self.input_layer = InputLayer(self.num_features)
         self.pattern_layer = PatternLayer(self.features, sigma=sigma)
-        self.summation_layer = SummationLayer(self.target)
-        self.decision_layer = DecisionLayer()
+        self.summation_num_layer = SummationNumeratorLayer(self.target)
+        self.summation_denom_layer = SummationDenominatorLayer()
+        self.division_layer = DivisionLayer()
     
     def __call__(self, features: np.ndarray) -> str:
         pattern_out = self.pattern_layer(self.input_layer(features))
-        summation_out = self.summation_layer(pattern_out, self.target)
-        decision_out = self.decision_layer(summation_out)
+        sum_num = self.summation_num_layer(pattern_out)
+        sum_denom = self.summation_denom_layer(pattern_out)
+        division_out = self.division_layer(sum_num, sum_denom)
 
-        return decision_out
+        return division_out
 
 class InputLayer:
     def __init__(self, num_features: int):
@@ -67,24 +69,27 @@ class PatternLayer:
         return np.array([outs]).T
 
 
-class SummationLayer:
-    def __init__(self, num_classes):
-        self.num_classes = num_classes
+class SummationNumeratorLayer:
+    def __init__(self, target_values: np.ndarray):
+        self.target_values = target_values
 
-    def __call__(self, inputs, target):
-        df = target.to_frame()
-        df['pattern_outs'] = inputs
-
-        outs = df.groupby("target").sum()
-        return outs
+    def __call__(self, pattern_outputs: np.ndarray) -> float:
+        return np.dot(pattern_outputs.T, self.target_values)
 
 
-class DecisionLayer:
+class SummationDenominatorLayer:
     def __init__(self):
         pass
     
-    def __call__(self, summation_out: pd.DataFrame):
-        highest_scoring_class_idx = np.argmax(summation_out)
-        classified_class = summation_out.index[highest_scoring_class_idx]
+    def __call__(self, pattern_outputs: np.ndarray) -> float:
+        return np.sum(pattern_outputs)
 
-        return classified_class
+
+class DivisionLayer:
+    def __init__(self, epsilon=1e-10):
+        self.epsilon = epsilon
+    
+    def __call__(self, numerator: float, denominator: float) -> float:
+        if denominator < self.epsilon:
+            return [0.0]
+        return numerator / denominator

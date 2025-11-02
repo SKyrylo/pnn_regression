@@ -1,1 +1,1 @@
-from .pnn import PNN
+from .grnn import GRNN
