@@ -4,17 +4,6 @@ import numpy as np
 from config import get_config
 
 
-def get_accuracy(preds: list[int | float], gt: list[int | float]):
-    preds = np.array(preds).astype('float64')
-    gt = np.array(gt).astype('float64')
-
-    correct = sum(preds == gt)
-    print(preds, gt)
-    print(preds==gt)
-    print(correct)
-    return correct / len(preds)
-
-
 def get_mse(preds: list[int | float], gt: list[int | float]):
     preds = np.array(preds).astype('float64')
     gt = np.array(gt).astype('float64')
